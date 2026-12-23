@@ -18,6 +18,9 @@ print("Hour:", hour, "Pair:", pair["label"])
 
 try:
     df = yf.download(pair["ticker"], period="1d", interval="1m", progress=False, auto_adjust=True)
+    if df is None or df.empty:
+        print("1m empty, trying 1h")
+        df = yf.download(pair["ticker"], period="5d", interval="1h", progress=False, auto_adjust=True)
     close = df["Close"]
     if hasattr(close, "columns"):
         close = close.iloc[:, 0]
@@ -36,4 +39,9 @@ try:
         signal = "BUY - CALL"
     else:
         signal = "SELL - PUT"
-    msg = "
+    msg = "Expert Option Signal\nPair: " + pair["label"] + "\nSignal: " + signal + "\nRSI: " + str(round(r, 1)) + "\nDuration: 2 Minutes"
+    res = requests.post("https://api.telegram.org/bot" + TOKEN + "/sendMessage", data={"chat_id": CHANNEL_ID, "text": msg}, timeout=30)
+    print("Telegram:", res.status_code)
+except Exception as e:
+    print("Error: " + str(e))
+print("Done")
