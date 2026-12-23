@@ -1,23 +1,15 @@
 import os
 import yfinance as yf
 import requests
-import pandas as pd
 
 TOKEN = os.getenv("BOT_TOKEN")
 CHANNEL_ID = os.getenv("CHANNEL_ID")
 
 pairs = [
-    {"ticker": "GC=F", "label": "GOLD XAUUSD"},
+    {"ticker": "GC=F", "label": "GOLD"},
     {"ticker": "EURUSD=X", "label": "EURUSD"},
     {"ticker": "BTC-USD", "label": "BTCUSD"},
 ]
-
-def rsi_calc(close, period=14):
-    delta = close.diff()
-    gain = delta.where(delta > 0, 0).rolling(period).mean()
-    loss = (-delta.where(delta < 0, 0)).rolling(period).mean()
-    rs = gain / loss
-    return 100 - (100 / (1 + rs))
 
 for pair in pairs:
     try:
@@ -30,11 +22,27 @@ for pair in pairs:
             close = close.iloc[:, 0]
         close = close.astype(float)
         price = float(close.iloc[-1])
-        ema20 = float(close.ewm(span=20).mean().iloc[-1])
-        ema50 = float(close.ewm(span=50).mean().iloc[-1])
-        r = float(rsi_calc(close).iloc[-1])
-        ema12 = close.ewm(span=12).mean()
-        ema26 = close.ewm(span=26).mean()
-        macd = ema12 - ema26
-        sig = macd.ewm(span=9).mean()
-        macd_val = float(macd.iloc
+        delta = close.diff()
+        gain = delta.where(delta > 0, 0).rolling(14).mean()
+        loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
+        rs = gain / loss
+        rsi = 100 - (100 / (1 + rs))
+        r = float(rsi.iloc[-1])
+        if r < 30:
+            signal = "BUY"
+            reason = "RSI oversold"
+        elif r > 70:
+            signal = "SELL"
+            reason = "RSI overbought"
+        elif r > 50:
+            signal = "BUY"
+            reason = "RSI above 50"
+        else:
+            signal = "SELL"
+            reason = "RSI below 50"
+        msg = "Expert Option Signal\nPair: " + pair["label"] + "\nSignal: " + signal + "\nRSI: " + str(round(r, 1)) + "\nPrice: " + str(round(price, 2)) + "\nAnalysis: " + reason
+        res = requests.post("https://api.telegram.org/bot" + TOKEN + "/sendMessage", data={"chat_id": CHANNEL_ID, "text": msg}, timeout=30)
+        print(pair["label"], res.status_code)
+    except Exception as e:
+        print("Error " + pair["label"] + ": " + str(e))
+print("Done")
