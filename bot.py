@@ -8,12 +8,12 @@ CHANNEL_ID = os.getenv("CHANNEL_ID")
 pairs = [
     {"ticker": "GC=F", "label": "GOLD"},
     {"ticker": "EURUSD=X", "label": "EURUSD"},
-    {"ticker": "BTC-USD", "label": "BTCUSD"},
+    {"ticker": "GBPUSD=X", "label": "GBPUSD"},
 ]
 
 for pair in pairs:
     try:
-        df = yf.download(pair["ticker"], period="5d", interval="1h", progress=False, auto_adjust=True)
+        df = yf.download(pair["ticker"], period="1d", interval="1m", progress=False, auto_adjust=True)
         if df is None or df.empty:
             print("Skipped " + pair["label"])
             continue
@@ -21,7 +21,6 @@ for pair in pairs:
         if hasattr(close, "columns"):
             close = close.iloc[:, 0]
         close = close.astype(float)
-        price = float(close.iloc[-1])
         delta = close.diff()
         gain = delta.where(delta > 0, 0).rolling(14).mean()
         loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
@@ -29,18 +28,14 @@ for pair in pairs:
         rsi = 100 - (100 / (1 + rs))
         r = float(rsi.iloc[-1])
         if r < 30:
-            signal = "BUY"
-            reason = "RSI oversold"
+            signal = "BUY - CALL"
         elif r > 70:
-            signal = "SELL"
-            reason = "RSI overbought"
+            signal = "SELL - PUT"
         elif r > 50:
-            signal = "BUY"
-            reason = "RSI above 50"
+            signal = "BUY - CALL"
         else:
-            signal = "SELL"
-            reason = "RSI below 50"
-        msg = "Expert Option Signal\nPair: " + pair["label"] + "\nSignal: " + signal + "\nRSI: " + str(round(r, 1)) + "\nPrice: " + str(round(price, 2)) + "\nAnalysis: " + reason
+            signal = "SELL - PUT"
+        msg = "Expert Option Signal\nPair: " + pair["label"] + "\nSignal: " + signal + "\nRSI: " + str(round(r, 1)) + "\nDuration: 2 Minutes"
         res = requests.post("https://api.telegram.org/bot" + TOKEN + "/sendMessage", data={"chat_id": CHANNEL_ID, "text": msg}, timeout=30)
         print(pair["label"], res.status_code)
     except Exception as e:
